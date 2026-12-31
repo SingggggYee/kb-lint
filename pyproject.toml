@@ -25,6 +25,8 @@ classifiers = [
 ]
 dependencies = [
     "click>=8.0",
+    "markdown-it-py>=3.0",
+    "mdit-py-plugins>=0.4",
     "rich>=13.0",
     "pyyaml>=6.0",
     "python-frontmatter>=1.0",
