@@ -7,6 +7,8 @@ from dataclasses import dataclass, field
 from enum import Enum
 from pathlib import Path
 
+from kb_lint.wikilinks import find_wiki_links
+
 
 @functools.total_ordering
 class Severity(Enum):
@@ -58,6 +60,11 @@ class Article:
     word_count: int = 0
     disabled_checks: dict[str, list[tuple[int, int]]] = field(default_factory=dict)
     disabled_file_checks: set[str] = field(default_factory=set)
+
+    @functools.cached_property
+    def wiki_link_occurrences(self) -> list[tuple[int, str]]:
+        """Share the parsed link locations between scanning and diagnostics."""
+        return find_wiki_links(self.raw)
 
 
 @dataclass

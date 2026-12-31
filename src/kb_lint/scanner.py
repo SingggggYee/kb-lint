@@ -12,8 +12,6 @@ import yaml
 from kb_lint.config import Config
 from kb_lint.models import Article
 
-_WIKI_LINK_RE = re.compile(r"\[\[([^\]]+)\]\]")
-
 # Disable-comment patterns
 _DISABLE_FILE_RE = re.compile(r"<!--\s*kb-lint-disable-file(?:\s+(\S+))?\s*-->")
 _DISABLE_NEXT_LINE_RE = re.compile(r"<!--\s*kb-lint-disable-next-line(?:\s+(\S+))?\s*-->")
@@ -125,9 +123,6 @@ def _parse_article(md_file: Path, rel: Path) -> Article | None:
         fm = {}
         content = raw_text
 
-    # Extract wiki links
-    wiki_links = _WIKI_LINK_RE.findall(content)
-
     # Compute word count (content only, no frontmatter)
     words = content.split()
     word_count = len(words)
@@ -146,18 +141,19 @@ def _parse_article(md_file: Path, rel: Path) -> Article | None:
     # Parse inline disable directives
     disabled_checks, disabled_file_checks = _parse_disable_directives(raw_text)
 
-    return Article(
+    article = Article(
         path=md_file,
         relative_path=rel,
         frontmatter=fm,
         content=content,
         raw=raw_text,
         title=title,
-        wiki_links=wiki_links,
         word_count=word_count,
         disabled_checks=disabled_checks,
         disabled_file_checks=disabled_file_checks,
     )
+    article.wiki_links = [target for _, target in article.wiki_link_occurrences]
+    return article
 
 
 def scan(

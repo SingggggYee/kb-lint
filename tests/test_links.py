@@ -2,8 +2,80 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
+from kb_lint.checks import orphans
 from kb_lint.checks.links import check
+from kb_lint.config import Config
 from kb_lint.models import Severity
+from kb_lint.scanner import scan
+
+
+def test_wiki_links_only_in_prose(tmp_path: Path, default_config: Config) -> None:
+    source = """---
+title: "[[metadata]]"
+---
+
+# [[heading]]
+
+~~~python
+link = "[[fenced]]"
+~~~
+
+    [[indented]]
+
+Use ``[[code]] with `ticks` inside`` and [[paragraph]].
+
+| Syntax       |
+| ------------ |
+| [[in-table]] |
+
+<div>
+[[html-block]]
+</div>
+
+<code>[[html]]</code> $f([[x]])$ [[after]]
+
+$$
+[[display-math]]
+$$
+
+- [[list]]
+
+> [[quote]]
+"""
+    (tmp_path / "page.md").write_text(source, encoding="utf-8")
+    articles = scan(tmp_path, default_config)
+    expected = ["heading", "paragraph", "after", "list", "quote"]
+    assert articles[0].wiki_links == expected
+    issues = check(articles, default_config)
+    assert [issue.line for issue in issues] == [5, 13, 23, 29, 31]
+
+
+def test_multiline_code_does_not_shift_or_hide_prose_links(
+    tmp_path: Path, default_config: Config
+) -> None:
+    source = "例 `[[page]]\n[[literal]]` [[real]] and [[real]]\n"
+    (tmp_path / "_index.md").write_text(source, encoding="utf-8")
+    (tmp_path / "page.md").write_text("# Page\n", encoding="utf-8")
+    articles = scan(tmp_path, default_config)
+    issues = check(articles, default_config)
+    assert [(issue.line, issue.message) for issue in issues] == [
+        (2, "Broken wiki-link: [[real]]"),
+        (2, "Broken wiki-link: [[real]]"),
+    ]
+    assert [i.file for i in orphans.check(articles, default_config)] == [Path("page.md")]
+
+
+def test_prose_between_prices_and_after_inline_html(tmp_path: Path, default_config: Config) -> None:
+    source = (
+        "Prices from $12 for [[basic]] to $24 for [[premium]].\n"
+        r"\[[escaped]] <span><code>[[sample]]</code></span><br> [[real]]"
+    )
+    (tmp_path / "prices.md").write_text(source, encoding="utf-8")
+    articles = scan(tmp_path, default_config)
+    assert articles[0].wiki_links == ["basic", "premium", "real"]
+    assert [issue.line for issue in check(articles, default_config)] == [1, 1, 2]
 
 
 def test_no_broken_links_in_healthy_wiki(healthy_articles, default_config):
